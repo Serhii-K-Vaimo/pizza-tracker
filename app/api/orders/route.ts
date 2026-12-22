@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { recordOrder } from "@/lib/orders-store";
+import { sendOrderConfirmation } from "@/workflows/steps/send-order-confirmation";
 import type { Order, PizzaName, Size, Crust } from "@/lib/pizza";
 
 type IncomingOrder = {
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   // For now we generate a fake runId so the redirect to /orders/[runId] works.
   const fakeRunId = crypto.randomUUID();
   recordOrder(order, fakeRunId);
+
+  await sendOrderConfirmation(order);
 
   return NextResponse.json({ runId: fakeRunId });
 }
