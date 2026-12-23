@@ -6,5 +6,5 @@ export async function dispatchDelivery(order: Order): Promise<void> {
  
   await new Promise((resolve) => setTimeout(resolve, 200));
  
-  updateStatus(order.id, "out-for-delivery");
+  updateStatus(order.id, "ready-for-pickup");
 }
