@@ -7,7 +7,13 @@ type StoredOrder = {
   updatedAt: string;
 };
 
-const store = new Map<string, StoredOrder>();
+// Next.js bundles pages and routes separately, so a module-level Map would be
+// duplicated. globalThis keeps one shared Map per server process.
+const globalForStore = globalThis as unknown as {
+  ordersStore?: Map<string, StoredOrder>;
+};
+
+const store = (globalForStore.ordersStore ??= new Map<string, StoredOrder>());
 
 export function recordOrder(order: Order, runId: string): void {
   store.set(order.id, {
