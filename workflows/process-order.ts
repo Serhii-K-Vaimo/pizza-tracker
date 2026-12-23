@@ -1,4 +1,4 @@
-import { createHook } from "workflow";
+import { createHook, sleep } from "workflow";
 import type { Order } from "@/lib/pizza";
 import { sendOrderConfirmation } from "./steps/send-order-confirmation";
 import { acknowledgeKitchen } from "./steps/acknowledge-kitchen";
@@ -6,8 +6,14 @@ import { dispatchDelivery } from "./steps/dispatch-delivery";
 import { markOutForDelivery } from "./steps/mark-out-for-delivery";
 import { confirmDelivery } from "./steps/confirm-delivery";
 import { sendReviewRequest } from "./steps/send-review-request";
+import { sendEscalationEmail } from "./steps/send-escalation-email";
  
-export async function processOrder(order: Order): Promise<{ orderId: string }> {
+const KITCHEN_TIMEOUT = "20m";
+ 
+export async function processOrder(order: Order): Promise<{
+  status: "delivered" | "escalated";
+  orderId: string;
+}> {
   "use workflow";
  
   await sendOrderConfirmation(order);
@@ -16,7 +22,16 @@ export async function processOrder(order: Order): Promise<{ orderId: string }> {
   using kitchenHook = createHook<{ readyAt: string }>({
     token: `kitchen:${order.id}`,
   });
-  await kitchenHook;
+ 
+  const kitchenResult = await Promise.race([
+    kitchenHook.then((payload) => ({ kind: "ready" as const, payload })),
+    sleep(KITCHEN_TIMEOUT).then(() => ({ kind: "timeout" as const })),
+  ]);
+ 
+  if (kitchenResult.kind === "timeout") {
+    await sendEscalationEmail(order);
+    return { status: "escalated", orderId: order.id };
+  }
  
   await dispatchDelivery(order);
  
@@ -34,5 +49,5 @@ export async function processOrder(order: Order): Promise<{ orderId: string }> {
   await confirmDelivery(order);
   await sendReviewRequest(order);
  
-  return { orderId: order.id };
+  return { status: "delivered", orderId: order.id };
 }
