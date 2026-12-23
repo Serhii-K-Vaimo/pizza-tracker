@@ -1,5 +1,6 @@
 import { createHook, sleep } from "workflow";
 import type { Order } from "@/lib/pizza";
+import { chargeCard } from "./steps/charge-card";
 import { sendOrderConfirmation } from "./steps/send-order-confirmation";
 import { acknowledgeKitchen } from "./steps/acknowledge-kitchen";
 import { dispatchDelivery } from "./steps/dispatch-delivery";
@@ -16,6 +17,7 @@ export async function processOrder(order: Order): Promise<{
 }> {
   "use workflow";
  
+  await chargeCard(order);
   await sendOrderConfirmation(order);
   await acknowledgeKitchen(order);
  
